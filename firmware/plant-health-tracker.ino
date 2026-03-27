@@ -1,6 +1,6 @@
 /*
  * ============================================================
- * Plant Health Tracker v3.0 — ESP32 Tinkercad Simulation
+ * Plant Health Tracker v3.0 — ESP32 Simulation
  * ============================================================
  *
  * Simulates the 5 output channels of a 7-in-1 RS485 soil sensor

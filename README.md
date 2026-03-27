@@ -18,6 +18,7 @@ and companion web app.
 | `/app` | Web application |
 | `/real-world` | Planned: RS485 Modbus integration with 7-in-1 soil sensor |
 | `/images` | Wiring diagrams and build photos |
+| `/enclosure` | STL files for 3D-printed enclosure |
 
 ---
 
