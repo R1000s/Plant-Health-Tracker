@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>EnviroMech — Plant 1 Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#f2f5ef;--surface:#fff;--border:rgba(50,80,35,.11);
+  --text-p:#1a2614;--text-s:#5a7050;--text-m:#8fa882;
+  --green-dk:#1d5c30;--green-md:#2d8a4e;--green-lt:#e8f5e0;--accent:#3db36a;
+  --radius:16px;--radius-sm:10px;--font:'DM Sans',sans-serif;--mono:'DM Mono',monospace;
+  --sbg:#f2f5ef;--sbb:#e8f5e0;--sbt:#1d5c30;--sbr:#3db36a;--shdr:#f6faf4;
+}
+body.s-healthy{--sbg:#f2f5ef;--sbb:#e8f5e0;--sbt:#1d5c30;--sbr:#3db36a;--shdr:#f6faf4;}
+body.s-drought{--sbg:#fdf8f0;--sbb:#fff3dc;--sbt:#7a4a00;--sbr:#e8930a;--shdr:#fefaf3;}
+body.s-overwatered{--sbg:#f0f5fa;--sbb:#ddeeff;--sbt:#0a3d6b;--sbr:#2980b9;--shdr:#f4f8fd;}
+body.s-saline{--sbg:#fdf0f0;--sbb:#fde8e8;--sbt:#7a1a1a;--sbr:#c0392b;--shdr:#fdf4f4;}
+body{font-family:var(--font);background:var(--sbg);color:var(--text-p);min-height:100vh;transition:background .8s;}
+
+/* ── HEADER ── */
+header{background:var(--shdr);border-bottom:1px solid var(--border);padding:0 1.25rem;display:flex;align-items:center;justify-content:space-between;height:60px;position:sticky;top:0;z-index:100;transition:background .8s;}
+.logo{display:flex;align-items:center;gap:10px;min-width:0;}
+.logo-icon{width:36px;height:36px;background:var(--green-dk);border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.logo-icon svg{width:18px;height:18px;}
+.logo-name{font-size:14px;font-weight:600;letter-spacing:-.02em;white-space:nowrap;}
+.logo-tag{font-size:10px;color:var(--text-m);white-space:nowrap;}
+.hdr-r{display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.live-pill{display:flex;align-items:center;gap:5px;font-size:11px;font-family:var(--mono);background:var(--sbb);color:var(--sbt);padding:4px 10px;border-radius:20px;transition:background .8s,color .8s;white-space:nowrap;}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--sbr);animation:pulse 2s infinite;transition:background .8s;flex-shrink:0;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.4;transform:scale(.8);}}
+.clock{font-size:11px;font-family:var(--mono);color:var(--text-m);white-space:nowrap;}
+@media(max-width:420px){.logo-tag{display:none;}.clock{display:none;}}
+
+/* ── MAIN ── */
+main{max-width:900px;margin:0 auto;padding:1.25rem 1rem 5rem;}
+@media(min-width:600px){main{padding:1.75rem 1.5rem 4rem;}}
+
+/* ── STAGE BAR ── */
+.stage-bar{display:flex;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;background:var(--surface);margin-bottom:1rem;}
+.stage-step{flex:1;padding:9px 4px;text-align:center;font-size:9px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--text-m);border-right:1px solid var(--border);transition:background .5s,color .5s;line-height:1.3;cursor:pointer;}
+.stage-step:last-child{border-right:none;}
+.stage-step.active{background:var(--sbb);color:var(--sbt);}
+.sdot{width:5px;height:5px;border-radius:50%;background:var(--sbr);display:inline-block;margin-right:4px;opacity:0;transition:opacity .4s;}
+.stage-step.active .sdot{opacity:1;}
+@media(min-width:480px){.stage-step{font-size:11px;padding:10px 8px;}.sdot{width:6px;height:6px;}}
+
+/* ── PLANT CARD ── */
+.plant-card{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--sbr);border-radius:var(--radius);padding:1rem 1.1rem;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:1rem;transition:border-color .8s;animation:fadeUp .4s ease both;flex-wrap:wrap;}
+.plant-id{display:flex;align-items:center;gap:12px;min-width:0;}
+.plant-ava{width:44px;height:44px;border-radius:50%;background:var(--sbb);display:flex;align-items:center;justify-content:center;font-size:20px;border:2px solid rgba(0,0,0,.06);transition:background .8s;flex-shrink:0;}
+.plant-nm{font-size:16px;font-weight:600;letter-spacing:-.02em;}
+.plant-sub{font-size:11px;color:var(--text-m);margin-top:2px;font-family:var(--mono);line-height:1.5;}
+.stage-badge{padding:6px 14px;border-radius:30px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;background:var(--sbb);color:var(--sbt);transition:background .8s,color .8s;white-space:nowrap;flex-shrink:0;}
+@media(min-width:500px){.plant-ava{width:52px;height:52px;font-size:24px;}.plant-nm{font-size:20px;}.stage-badge{font-size:12px;}}
+
+/* ── SENSOR GRID ── */
+.sensor-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:10px;}
+@media(min-width:600px){.sensor-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}}
+.s-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1rem 1rem .85rem;position:relative;overflow:hidden;animation:fadeUp .4s ease both;transition:transform .15s,border-color .3s;}
+.s-card:active{transform:translateY(-1px);}
+@media(hover:hover){.s-card:hover{transform:translateY(-2px);}}
+.s-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:var(--radius) var(--radius) 0 0;}
+.c-temp::before{background:#e05252;}.c-moist::before{background:#3d8fd4;}.c-ec::before{background:#d48a3d;}.c-ph::before{background:#c4b800;}
+.s-lbl{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--text-m);margin-bottom:6px;}
+.s-val{font-size:26px;font-weight:300;letter-spacing:-.03em;line-height:1;font-family:var(--mono);transition:color .4s;}
+@media(min-width:600px){.s-val{font-size:30px;}}
+.s-unit{font-size:10px;color:var(--text-m);margin-top:3px;font-family:var(--mono);}
+.s-trend{position:absolute;top:12px;right:12px;font-size:13px;font-weight:500;}
+.tr-up{color:#c0392b;}.tr-dn{color:#2980b9;}.tr-st{color:var(--text-m);}
+.s-bar{height:3px;border-radius:2px;background:rgba(0,0,0,.06);margin-top:10px;overflow:hidden;}
+.s-fill{height:100%;border-radius:2px;transition:width .7s cubic-bezier(.4,0,.2,1);}
+.oor{border-color:var(--sbr)!important;}.oor .s-val{color:var(--sbr)!important;}
+
+/* ── NPK GRID ── */
+.npk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:1rem;}
+.npk-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;display:flex;align-items:center;gap:10px;animation:fadeUp .4s ease both;transition:transform .15s;}
+@media(hover:hover){.npk-card:hover{transform:translateY(-2px);}}
+.npk-wrap{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+@media(min-width:500px){.npk-wrap{width:50px;height:50px;}}
+.bg-n{background:rgba(45,138,78,.12);}.bg-p{background:rgba(192,57,43,.10);}.bg-k{background:rgba(127,119,221,.12);}
+.npk-ltr{font-size:20px;font-weight:600;font-family:var(--mono);letter-spacing:-.04em;}
+@media(min-width:500px){.npk-ltr{font-size:26px;}}
+.col-n{color:#1d5c30;}.col-p{color:#8b2020;}.col-k{color:#3c3489;}
+.npk-nm{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-m);font-weight:600;margin-bottom:2px;}
+.npk-v{font-size:18px;font-weight:300;font-family:var(--mono);letter-spacing:-.02em;}
+@media(min-width:500px){.npk-v{font-size:22px;}}
+.npk-u{font-size:10px;color:var(--text-m);font-family:var(--mono);}
+.npk-tag{font-size:10px;font-weight:600;padding:3px 8px;border-radius:20px;margin-top:4px;display:inline-block;transition:background .4s,color .4s;}
+.tok{background:var(--green-lt);color:var(--green-dk);}.tlo{background:#fde8e8;color:#7a1a1a;}.thi{background:#fff3dc;color:#7a4a00;}
+
+/* ── ADVICE ── */
+.advice{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--sbr);border-radius:var(--radius);padding:1rem 1.1rem;margin-bottom:1rem;animation:fadeUp .5s ease both;transition:border-color .8s;}
+.adv-lbl{font-size:10px;text-transform:uppercase;letter-spacing:.1em;font-weight:600;color:var(--text-m);margin-bottom:5px;}
+.adv-txt{font-size:13.5px;color:var(--text-s);line-height:1.7;}
+
+/* ── LOG ── */
+.recent-log{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1rem 1.1rem;margin-bottom:1rem;}
+.log-hdr{font-size:10px;text-transform:uppercase;letter-spacing:.1em;font-weight:600;color:var(--text-m);margin-bottom:8px;}
+.log-list{display:flex;flex-direction:column;gap:6px;}
+.log-item{display:flex;align-items:center;gap:8px;font-size:11px;font-family:var(--mono);flex-wrap:wrap;}
+.ldot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.d-healthy{background:#3db36a;}.d-drought{background:#e8930a;}.d-overwatered{background:#2980b9;}.d-saline{background:#c0392b;}
+.log-stage{font-weight:500;min-width:90px;flex-shrink:0;}
+.log-time{color:var(--text-m);flex:1;min-width:60px;}
+.log-vals{color:var(--text-m);font-size:10px;width:100%;padding-left:15px;}
+@media(min-width:480px){.log-item{flex-wrap:nowrap;}.log-vals{width:auto;padding-left:0;font-size:11px;}}
+
+/* ── ACTION ROW ── */
+.action-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+@media(min-width:500px){.action-row{display:flex;flex-wrap:wrap;gap:10px;}}
+.act-btn{padding:11px 16px;border-radius:var(--radius-sm);font-size:13px;font-weight:500;font-family:var(--font);cursor:pointer;transition:all .15s;letter-spacing:.01em;border:1.5px solid;text-align:center;-webkit-tap-highlight-color:transparent;}
+.btn-p{background:var(--green-dk);border-color:var(--green-dk);color:#fff;}
+.btn-p:active{background:var(--green-md);}
+@media(hover:hover){.btn-p:hover{background:var(--green-md);}}
+.btn-s{background:transparent;border-color:var(--border);color:var(--text-s);}
+@media(hover:hover){.btn-s:hover{background:var(--green-lt);border-color:var(--accent);color:var(--green-dk);}}
+.btn-d{background:transparent;border-color:rgba(192,57,43,.3);color:#c0392b;}
+@media(hover:hover){.btn-d:hover{background:#fde8e8;}}
+.btn-plan{background:var(--green-dk);border-color:var(--green-dk);color:#fff;display:flex;align-items:center;justify-content:center;gap:6px;}
+@media(hover:hover){.btn-plan:hover{background:var(--green-md);}}
+.btn-plan:active{background:var(--green-md);}
+@media(max-width:499px){.action-row .btn-plan{grid-column:1/-1;}}
+
+/* ── MODALS SHARED ── */
+.mo{display:none;position:fixed;inset:0;background:rgba(10,20,8,.55);z-index:999;align-items:flex-start;justify-content:center;padding:0;overflow-y:auto;}
+.mo.open{display:flex;}
+.modal{background:#fff;border-radius:0;width:100%;max-width:100%;box-shadow:0 24px 60px rgba(0,0,0,.18);overflow:hidden;animation:modalIn .22s cubic-bezier(.34,1.56,.64,1) both;margin:auto;min-height:100dvh;display:flex;flex-direction:column;}
+@media(min-width:560px){
+  .mo{padding:1.5rem 1rem;align-items:flex-start;}
+  .modal{border-radius:20px;max-width:780px;min-height:auto;}
+}
+@keyframes modalIn{from{opacity:0;transform:translateY(20px) scale(.97);}to{opacity:1;transform:none;}}
+.m-top{display:flex;align-items:center;justify-content:space-between;padding:1.1rem 1.25rem .85rem;border-bottom:1px solid var(--border);}
+@media(min-width:560px){.m-top{padding:1.5rem 1.75rem 1rem;}}
+.m-title{font-size:16px;font-weight:600;letter-spacing:-.02em;}
+@media(min-width:560px){.m-title{font-size:18px;}}
+.m-sub{font-size:11px;color:var(--text-m);margin-top:2px;font-family:var(--mono);}
+.m-close{width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:transparent;cursor:pointer;font-size:16px;color:var(--text-m);display:flex;align-items:center;justify-content:center;transition:background .15s;flex-shrink:0;-webkit-tap-highlight-color:transparent;}
+@media(hover:hover){.m-close:hover{background:#f2f5ef;}}
+
+/* ── HISTORY MODAL ── */
+.m-filters{display:flex;gap:6px;padding:.85rem 1.25rem;border-bottom:1px solid var(--border);flex-wrap:wrap;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+@media(min-width:560px){.m-filters{padding:1rem 1.75rem;}}
+.fb{padding:5px 12px;border-radius:20px;font-size:12px;font-weight:500;border:1px solid var(--border);background:transparent;color:var(--text-s);cursor:pointer;transition:all .15s;font-family:var(--font);white-space:nowrap;-webkit-tap-highlight-color:transparent;}
+@media(hover:hover){.fb:hover{background:var(--green-lt);border-color:var(--accent);color:var(--green-dk);}}
+.fb.active{background:var(--green-dk);border-color:var(--green-dk);color:#fff;}
+.m-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:.85rem 1.25rem;border-bottom:1px solid var(--border);}
+@media(min-width:560px){.m-summary{gap:8px;padding:1rem 1.75rem;}}
+.sp{border-radius:var(--radius-sm);padding:8px 10px;text-align:center;}
+.sp-h{background:#e8f5e0;}.sp-d{background:#fff3dc;}.sp-o{background:#ddeeff;}.sp-s{background:#fde8e8;}
+.sp-l{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px;}
+@media(min-width:400px){.sp-l{font-size:10px;}}
+.sp-h .sp-l{color:#1d5c30;}.sp-d .sp-l{color:#7a4a00;}.sp-o .sp-l{color:#0a3d6b;}.sp-s .sp-l{color:#7a1a1a;}
+.sp-c{font-size:18px;font-weight:300;font-family:var(--mono);}
+@media(min-width:400px){.sp-c{font-size:22px;}}
+.sp-h .sp-c{color:#1d5c30;}.sp-d .sp-c{color:#7a4a00;}.sp-o .sp-c{color:#0a3d6b;}.sp-s .sp-c{color:#7a1a1a;}
+.m-body{padding:0 1.25rem 1.25rem;flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+@media(min-width:560px){.m-body{padding:0 1.75rem 1.75rem;max-height:50vh;}}
+.dg{margin-top:1rem;}
+.dh{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--text-m);padding:8px 0;border-bottom:1px solid var(--border);margin-bottom:4px;position:sticky;top:0;background:#fff;z-index:1;}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -1.25rem;padding:0 1.25rem;}
+@media(min-width:560px){.table-wrap{margin:0;padding:0;}}
+table.ht{width:100%;border-collapse:collapse;font-size:11px;font-family:var(--mono);min-width:520px;}
+@media(min-width:560px){table.ht{font-size:12px;min-width:unset;}}
+table.ht th{text-align:left;color:var(--text-m);font-weight:400;padding:6px 8px 4px;font-size:10px;}
+table.ht td{padding:7px 8px;border-top:1px solid rgba(0,0,0,.04);color:var(--text-p);vertical-align:middle;}
+@media(hover:hover){table.ht tr:hover td{background:#f8faf6;}}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:20px;font-size:10px;font-weight:600;white-space:nowrap;}
+.ch-healthy{background:#e8f5e0;color:#1d5c30;}.ch-drought{background:#fff3dc;color:#7a4a00;}
+.ch-overwatered{background:#ddeeff;color:#0a3d6b;}.ch-saline{background:#fde8e8;color:#7a1a1a;}
+.cdot{width:5px;height:5px;border-radius:50%;flex-shrink:0;}
+.cd-healthy{background:#3db36a;}.cd-drought{background:#e8930a;}.cd-overwatered{background:#2980b9;}.cd-saline{background:#c0392b;}
+.empty{text-align:center;padding:2rem;color:var(--text-m);font-size:13px;}
+
+/* ── PLAN MODAL ── */
+.plan-modal{max-width:680px;}
+.plan-snapshot{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:.85rem 1.25rem;border-bottom:1px solid var(--border);background:var(--sbg);transition:background .8s;}
+@media(min-width:560px){.plan-snapshot{gap:8px;padding:1rem 1.75rem;}}
+.psn{border-radius:8px;background:var(--surface);border:1px solid var(--border);padding:7px 8px;text-align:center;}
+.psn-lbl{font-size:8px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text-m);margin-bottom:3px;}
+@media(min-width:400px){.psn-lbl{font-size:9px;}}
+.psn-val{font-size:13px;font-weight:300;font-family:var(--mono);letter-spacing:-.02em;color:var(--text-p);}
+@media(min-width:400px){.psn-val{font-size:15px;}}
+.psn-u{font-size:8px;color:var(--text-m);font-family:var(--mono);}
+.plan-body{padding:1rem 1.25rem;flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+@media(min-width:560px){.plan-body{padding:1.5rem 1.75rem;max-height:55vh;}}
+.plan-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:2.5rem 0;}
+.plan-spinner{width:36px;height:36px;border:3px solid var(--green-lt);border-top-color:var(--green-dk);border-radius:50%;animation:spin 0.9s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.plan-loading-txt{font-size:13px;color:var(--text-m);font-family:var(--mono);text-align:center;}
+.plan-status-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 14px;border-radius:20px;font-size:12px;font-weight:600;letter-spacing:.04em;background:var(--sbb);color:var(--sbt);margin-bottom:.9rem;transition:background .8s,color .8s;}
+.plan-sensor-note{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:1rem;}
+.psn-inline{background:var(--sbg);border:1px solid var(--border);border-radius:20px;padding:4px 10px;font-size:11px;font-family:var(--mono);color:var(--text-s);transition:background .8s;}
+.plan-section{margin-bottom:.9rem;border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden;}
+.plan-sec-hdr{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--sbg);border-bottom:1px solid var(--border);transition:background .8s;}
+.plan-sec-icon{font-size:14px;}
+.plan-sec-title{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--sbt);transition:color .8s;}
+@media(min-width:400px){.plan-sec-title{font-size:11px;}}
+.plan-p{font-size:13px;color:var(--text-s);line-height:1.75;padding:9px 12px;}
+.plan-ul{padding:7px 12px 9px 26px;margin:0;}
+.plan-ul li{font-size:13px;color:var(--text-s);line-height:1.75;margin-bottom:2px;}
+.plan-ul li strong{color:var(--text-p);}
+.plan-links{margin-top:1rem;border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden;}
+.plan-links-hdr{padding:8px 12px;background:var(--green-lt);font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--green-dk);border-bottom:1px solid var(--border);}
+.plan-links-grid{display:grid;grid-template-columns:1fr;}
+@media(min-width:480px){.plan-links-grid{grid-template-columns:repeat(2,1fr);}}
+.plan-link-card{display:block;padding:10px 13px;font-size:12px;color:var(--green-dk);text-decoration:none;border-bottom:1px solid var(--border);transition:background .15s;font-weight:500;-webkit-tap-highlight-color:transparent;}
+.plan-link-card:last-child{border-bottom:none;}
+@media(min-width:480px){
+  .plan-link-card{border-right:1px solid var(--border);}
+  .plan-link-card:nth-child(even){border-right:none;}
+  .plan-link-card:nth-last-child(-n+2){border-bottom:none;}
+}
+@media(hover:hover){.plan-link-card:hover{background:var(--green-lt);}}
+.plan-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:.85rem 1.25rem;border-top:1px solid var(--border);background:#fafafa;flex-wrap:wrap;}
+@media(min-width:560px){.plan-footer{padding:.9rem 1.75rem;flex-wrap:nowrap;}}
+.plan-footer-note{font-size:11px;color:var(--text-m);font-family:var(--mono);}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+.d1{animation-delay:.04s;}.d2{animation-delay:.08s;}.d3{animation-delay:.12s;}.d4{animation-delay:.16s;}.d5{animation-delay:.2s;}.d6{animation-delay:.24s;}
+</style>
+</head>
+<body class="s-healthy">
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="9" stroke="#fff" stroke-width="1.5"/>
+        <path d="M12 7c0 0-4 3-4 6s2 4 4 4 4-1 4-4-4-6-4-6z" fill="#5DCAA5"/>
+        <path d="M12 13L12 19" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div>
+      <div class="logo-name">EnviroMech Group</div>
+      <div class="logo-tag">Grow smarter. Not harder.</div>
+    </div>
+  </div>
+  <div class="hdr-r">
+    <div class="live-pill"><div class="live-dot"></div><span id="live-lbl">ESP32 Live</span></div>
+    <div class="clock" id="clock">—</div>
+  </div>
+</header>
+
+<main>
+  <div class="stage-bar">
+    <div class="stage-step" id="step-healthy" onclick="jumpToStage('healthy')"><span class="sdot"></span>Healthy</div>
+    <div class="stage-step" id="step-drought" onclick="jumpToStage('drought')"><span class="sdot"></span>Drought</div>
+    <div class="stage-step" id="step-overwatered" onclick="jumpToStage('overwatered')"><span class="sdot"></span>Overwatered</div>
+    <div class="stage-step" id="step-saline" onclick="jumpToStage('saline')"><span class="sdot"></span>Saline</div>
+  </div>
+
+  <div class="plant-card">
+    <div class="plant-id">
+      <div class="plant-ava">🍅</div>
+      <div>
+        <div class="plant-nm">Plant 1 — Tomato</div>
+        <div class="plant-sub">ESP32 Node A · Greenhouse Bay 1 · Last read: <span id="last-read">—</span></div>
+      </div>
+    </div>
+    <div class="stage-badge" id="stage-badge">Detecting…</div>
+  </div>
+
+  <div class="sensor-grid">
+    <div class="s-card c-temp d1" id="card-temp">
+      <div class="s-lbl">Temperature</div>
+      <div class="s-trend tr-st" id="tr-temp">→</div>
+      <div class="s-val" id="val-temp">—</div>
+      <div class="s-unit">°C</div>
+      <div class="s-bar"><div class="s-fill" id="bar-temp" style="background:#e05252;width:0%"></div></div>
+    </div>
+    <div class="s-card c-moist d2" id="card-moist">
+      <div class="s-lbl">Moisture</div>
+      <div class="s-trend tr-st" id="tr-moist">→</div>
+      <div class="s-val" id="val-moist">—</div>
+      <div class="s-unit">% VWC</div>
+      <div class="s-bar"><div class="s-fill" id="bar-moist" style="background:#3d8fd4;width:0%"></div></div>
+    </div>
+    <div class="s-card c-ec d3" id="card-ec">
+      <div class="s-lbl">EC</div>
+      <div class="s-trend tr-st" id="tr-ec">→</div>
+      <div class="s-val" id="val-ec">—</div>
+      <div class="s-unit">mS/cm</div>
+      <div class="s-bar"><div class="s-fill" id="bar-ec" style="background:#d48a3d;width:0%"></div></div>
+    </div>
+    <div class="s-card c-ph d4" id="card-ph">
+      <div class="s-lbl">pH</div>
+      <div class="s-trend tr-st" id="tr-ph">→</div>
+      <div class="s-val" id="val-ph">—</div>
+      <div class="s-unit">units</div>
+      <div class="s-bar"><div class="s-fill" id="bar-ph" style="background:#c4b800;width:0%"></div></div>
+    </div>
+  </div>
+
+  <div class="npk-grid">
+    <div class="npk-card d4">
+      <div class="npk-wrap bg-n"><span class="npk-ltr col-n">N</span></div>
+      <div><div class="npk-nm">Nitrogen</div><div><span class="npk-v" id="val-n">—</span> <span class="npk-u">mg/kg</span></div><span class="npk-tag tok" id="tag-n">—</span></div>
+    </div>
+    <div class="npk-card d5">
+      <div class="npk-wrap bg-p"><span class="npk-ltr col-p">P</span></div>
+      <div><div class="npk-nm">Phosphorus</div><div><span class="npk-v" id="val-p">—</span> <span class="npk-u">mg/kg</span></div><span class="npk-tag tok" id="tag-p">—</span></div>
+    </div>
+    <div class="npk-card d6">
+      <div class="npk-wrap bg-k"><span class="npk-ltr col-k">K</span></div>
+      <div><div class="npk-nm">Potassium</div><div><span class="npk-v" id="val-k">—</span> <span class="npk-u">mg/kg</span></div><span class="npk-tag tok" id="tag-k">—</span></div>
+    </div>
+  </div>
+
+  <div class="advice">
+    <div class="adv-lbl">Auto-detected condition · Sensor-driven advice</div>
+    <div class="adv-txt" id="adv-txt">Waiting for ESP32 data…</div>
+  </div>
+
+  <div class="recent-log">
+    <div class="log-hdr">Recent readings — Plant 1</div>
+    <div class="log-list" id="log-list"><div style="font-size:12px;color:var(--text-m);font-family:var(--mono);">Waiting for data…</div></div>
+  </div>
+
+  <div class="action-row">
+    <button class="act-btn btn-p" id="btn-pause" onclick="toggleMonitor()">⏸ Pause monitoring</button>
+    <button class="act-btn btn-s" onclick="esp32Read()">↻ Request reading</button>
+    <button class="act-btn btn-s" onclick="openHistory()">📊 Full history</button>
+    <button class="act-btn btn-d">⚠ Raise alert</button>
+    <button class="act-btn btn-plan" onclick="openPlanModal()">🌿 Ask for Plan</button>
+  </div>
+</main>
+
+<!-- HISTORY MODAL -->
+<div class="mo" id="mo" onclick="closeOnBg(event)">
+  <div class="modal">
+    <div class="m-top">
+      <div>
+        <div class="m-title">Plant 1 — Full reading history</div>
+        <div class="m-sub" id="m-sub">Tomato · ESP32 Node A · Greenhouse Bay 1</div>
+      </div>
+      <button class="m-close" onclick="closeHistory()">✕</button>
+    </div>
+    <div class="m-filters" id="m-filters">
+      <button class="fb active" onclick="filterHistory('all',this)">All dates</button>
+    </div>
+    <div class="m-summary">
+      <div class="sp sp-h"><div class="sp-l">Healthy</div><div class="sp-c" id="cnt-h">0</div></div>
+      <div class="sp sp-d"><div class="sp-l">Drought</div><div class="sp-c" id="cnt-d">0</div></div>
+      <div class="sp sp-o"><div class="sp-l">Overwtr</div><div class="sp-c" id="cnt-o">0</div></div>
+      <div class="sp sp-s"><div class="sp-l">Saline</div><div class="sp-c" id="cnt-s">0</div></div>
+    </div>
+    <div class="m-body" id="m-body"><div class="empty">No readings yet.</div></div>
+  </div>
+</div>
+
+<!-- PLAN MODAL -->
+<div class="mo" id="mo-plan" onclick="closePlanOnBg(event)">
+  <div class="modal plan-modal">
+    <div class="m-top">
+      <div>
+        <div class="m-title" id="plan-title">🌿 Recovery Plan — Plant 1</div>
+        <div class="m-sub" id="plan-sub">Generating plan based on current readings…</div>
+      </div>
+      <button class="m-close" onclick="closePlanModal()">✕</button>
+    </div>
+    <div class="plan-snapshot" id="plan-snapshot"></div>
+    <div class="plan-body" id="plan-body">
+      <div class="plan-loading" id="plan-loading">
+        <div class="plan-spinner"></div>
+        <div class="plan-loading-txt">Analysing sensor readings and generating your recovery plan…</div>
+      </div>
+      <div class="plan-content" id="plan-content" style="display:none;"></div>
+    </div>
+    <div class="plan-footer">
+      <span class="plan-footer-note">Evidence-based care plan · Based on live sensor data</span>
+      <button class="act-btn btn-plan" onclick="regeneratePlan()" style="padding:8px 16px;font-size:12px;">↻ Regenerate</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STAGES={
+  healthy:{label:'Healthy',badge:'Healthy · Optimal',cls:'s-healthy',advice:'Plant 1 readings are within optimal tomato range. EC and pH balanced for nutrient uptake. Maintain current drip irrigation at 55–70% VWC and standard NPK feed every 4 days.',ranges:{temp:[15,32],moist:[45,78],ec:[1.0,3.5],ph:[5.5,7.0],n:[100,280],p:[25,90],k:[120,300]}},
+  drought:{label:'Drought stress',badge:'Drought · Water deficit',cls:'s-drought',advice:'Plant 1 is under severe water stress. Soil moisture critically low — begin irrigation immediately, targeting 60% VWC. High temperature is accelerating water loss. Do not fertilise until moisture recovers above 40%.',ranges:{temp:[28,45],moist:[3,25],ec:[0.1,0.8],ph:[7.2,8.5],n:[15,65],p:[4,22],k:[25,85]}},
+  overwatered:{label:'Overwatered',badge:'Overwatered · Root risk',cls:'s-overwatered',advice:'Plant 1 is waterlogged. Stop all irrigation immediately. EC has collapsed — nutrients have been leached from the root zone. pH elevated above safe range. Allow soil to drain below 65% VWC before resuming watering or feeding.',ranges:{temp:[13,20],moist:[80,99],ec:[0.05,0.5],ph:[7.5,8.8],n:[8,42],p:[3,16],k:[15,60]}},
+  saline:{label:'Saline soil',badge:'Saline · Salt stress',cls:'s-saline',advice:'Plant 1 has dangerously elevated EC — salt toxicity is causing root burn. Do not add any fertiliser. Apply agricultural gypsum and flush the soil with pH-adjusted clean water over 48 hours. Retest EC after flushing.',ranges:{temp:[21,32],moist:[28,52],ec:[4.2,9.5],ph:[7.3,8.6],n:[28,82],p:[4,22],k:[38,105]}}
+};
+
+function detectStage(r){
+  if(r.ec>3.8) return 'saline';
+  if(r.moist<28&&r.temp>27) return 'drought';
+  if(r.moist>78&&r.ec<0.8) return 'overwatered';
+  return 'healthy';
+}
+
+let allReadings=[],currentStage='healthy',prevR={},monitoring=true,tickTimer=null,cyclePos=0;
+const SIM=['healthy','healthy','healthy','healthy','healthy','drought','drought','drought','overwatered','overwatered','overwatered','healthy','healthy','saline','saline','saline','healthy','healthy'];
+const STAGE_DURATION=6;
+let stageTickCount=0;
+let currentTargetValues=null;
+
+function rand(min,max,dec=1){return parseFloat((Math.random()*(max-min)+min).toFixed(dec));}
+
+function randFor(stage){
+  const s=STAGES[stage].ranges;
+  const mid=r=>rand(r[0]+(r[1]-r[0])*.15,r[1]-(r[1]-r[0])*.15,2);
+  return{temp:mid(s.temp),moist:mid(s.moist),ec:mid(s.ec),ph:mid(s.ph),n:mid(s.n),p:mid(s.p),k:mid(s.k)};
+}
+
+function driftToward(current,target,speed=0.18){
+  const diff=target-current;
+  const step=diff*speed;
+  const noise=(Math.random()-.5)*Math.abs(diff)*.06;
+  return parseFloat((current+step+noise).toFixed(2));
+}
+
+function getNextReading(){
+  stageTickCount++;
+  if(stageTickCount>=STAGE_DURATION||currentTargetValues===null){
+    stageTickCount=0;
+    const targetStage=SIM[cyclePos%SIM.length]; cyclePos++;
+    currentTargetValues=randFor(targetStage);
+  }
+  if(!prevR||Object.keys(prevR).length===0) return{...currentTargetValues};
+  return{
+    temp:driftToward(prevR.temp??currentTargetValues.temp,currentTargetValues.temp,0.22),
+    moist:driftToward(prevR.moist??currentTargetValues.moist,currentTargetValues.moist,0.15),
+    ec:driftToward(prevR.ec??currentTargetValues.ec,currentTargetValues.ec,0.20),
+    ph:driftToward(prevR.ph??currentTargetValues.ph,currentTargetValues.ph,0.18),
+    n:driftToward(prevR.n??currentTargetValues.n,currentTargetValues.n,0.12),
+    p:driftToward(prevR.p??currentTargetValues.p,currentTargetValues.p,0.12),
+    k:driftToward(prevR.k??currentTargetValues.k,currentTargetValues.k,0.12),
+  };
+}
+
+function trendArrow(k,v){if(prevR[k]===undefined)return'→';const d=v-prevR[k];if(Math.abs(d)<.35)return'→';return d>0?'↑':'↓';}
+function setTrend(id,k,v){const el=document.getElementById(id);const a=trendArrow(k,v);el.textContent=a;el.className='s-trend '+(a==='↑'?'tr-up':a==='↓'?'tr-dn':'tr-st');}
+function oor(id,out){document.getElementById(id).classList.toggle('oor',out);}
+function npkTag(v,lo,hi){if(v<lo)return['Low','tlo'];if(v>hi)return['High','thi'];return['Optimal','tok'];}
+function fmtT(d){return d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
+function fmtD(d){return d.toLocaleDateString('en-GB',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});}
+function fmtDK(d){return d.toISOString().split('T')[0];}
+
+function esp32Read(){
+  const r=getNextReading();
+  applyReading(r);
+}
+
+function jumpToStage(stage){
+  const r=randFor(stage);
+  currentTargetValues=r;
+  stageTickCount=0;
+  prevR={...r};
+  applyReading(r);
+}
+
+function applyReading(r){
+  const detected=detectStage(r);
+  currentStage=detected;
+  const S=STAGES[currentStage];
+  const now=new Date();
+  allReadings.push({ts:now,stage:currentStage,...r});
+
+  document.body.className=S.cls;
+  document.querySelectorAll('.stage-step').forEach(el=>el.classList.remove('active'));
+  document.getElementById('step-'+currentStage).classList.add('active');
+  document.getElementById('stage-badge').textContent=S.badge;
+  document.getElementById('adv-txt').textContent=S.advice;
+  document.getElementById('last-read').textContent=fmtT(now);
+
+  setTrend('tr-temp','temp',r.temp); setTrend('tr-moist','moist',r.moist);
+  setTrend('tr-ec','ec',r.ec); setTrend('tr-ph','ph',r.ph);
+
+  document.getElementById('val-temp').textContent=r.temp.toFixed(1);
+  document.getElementById('val-moist').textContent=r.moist.toFixed(1);
+  document.getElementById('val-ec').textContent=r.ec.toFixed(2);
+  document.getElementById('val-ph').textContent=r.ph.toFixed(2);
+  document.getElementById('val-n').textContent=Math.round(r.n);
+  document.getElementById('val-p').textContent=r.p.toFixed(1);
+  document.getElementById('val-k').textContent=Math.round(r.k);
+
+  document.getElementById('bar-temp').style.width=Math.min(100,(r.temp/50)*100).toFixed(0)+'%';
+  document.getElementById('bar-moist').style.width=Math.min(100,r.moist).toFixed(0)+'%';
+  document.getElementById('bar-ec').style.width=Math.min(100,(r.ec/10)*100).toFixed(0)+'%';
+  document.getElementById('bar-ph').style.width=Math.min(100,((r.ph-3)/11)*100).toFixed(0)+'%';
+
+  oor('card-temp',r.temp<15||r.temp>33); oor('card-moist',r.moist<20||r.moist>85);
+  oor('card-ec',r.ec<0.5||r.ec>4.2); oor('card-ph',r.ph<5.5||r.ph>7.5);
+
+  const[nL,nC]=npkTag(r.n,100,280);const tN=document.getElementById('tag-n');tN.textContent=nL;tN.className='npk-tag '+nC;
+  const[pL,pC]=npkTag(r.p,25,90);const tP=document.getElementById('tag-p');tP.textContent=pL;tP.className='npk-tag '+pC;
+  const[kL,kC]=npkTag(r.k,120,300);const tK=document.getElementById('tag-k');tK.textContent=kL;tK.className='npk-tag '+kC;
+
+  prevR={...r};
+  renderLog();
+  if(document.getElementById('mo').classList.contains('open')) buildModal(currentHistFilter);
+}
+
+function renderLog(){
+  const list=document.getElementById('log-list');
+  const recent=allReadings.slice(-5).reverse();
+  if(!recent.length){list.innerHTML='<div style="font-size:12px;color:var(--text-m);font-family:var(--mono);">Waiting for data…</div>';return;}
+  list.innerHTML=recent.map(rd=>`<div class="log-item"><div class="ldot d-${rd.stage}"></div><div class="log-stage">${STAGES[rd.stage].label}</div><div class="log-time">${fmtT(rd.ts)}</div><div class="log-vals">M:${rd.moist.toFixed(0)}% EC:${rd.ec.toFixed(1)} pH:${rd.ph.toFixed(1)}</div></div>`).join('');
+}
+
+let currentHistFilter='all';
+
+function openHistory(){buildModal('all');document.getElementById('mo').classList.add('open');}
+function closeHistory(){document.getElementById('mo').classList.remove('open');}
+function closeOnBg(e){if(e.target===document.getElementById('mo'))closeHistory();}
+
+function buildModal(filter){
+  currentHistFilter=filter;
+  const cnt={healthy:0,drought:0,overwatered:0,saline:0};
+  allReadings.forEach(r=>cnt[r.stage]++);
+  document.getElementById('cnt-h').textContent=cnt.healthy;
+  document.getElementById('cnt-d').textContent=cnt.drought;
+  document.getElementById('cnt-o').textContent=cnt.overwatered;
+  document.getElementById('cnt-s').textContent=cnt.saline;
+  document.getElementById('m-sub').textContent=allReadings.length+' total readings · Tomato · ESP32 Node A';
+
+  const groups={};
+  allReadings.forEach(r=>{const dk=fmtDK(r.ts);if(!groups[dk])groups[dk]=[];groups[dk].push(r);});
+  const dates=Object.keys(groups).sort((a,b)=>b.localeCompare(a));
+
+  const bar=document.getElementById('m-filters');
+  bar.innerHTML=`<button class="fb${filter==='all'?' active':''}" onclick="filterHistory('all',this)">All dates</button>`;
+  dates.forEach(dk=>{
+    const lbl=new Date(dk+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'2-digit'});
+    bar.innerHTML+=`<button class="fb${filter===dk?' active':''}" onclick="filterHistory('${dk}',this)">${lbl}</button>`;
+  });
+
+  const body=document.getElementById('m-body');
+  if(!allReadings.length){body.innerHTML='<div class="empty">No readings recorded yet.</div>';return;}
+
+  const showDates=filter==='all'?dates:dates.filter(d=>d===filter);
+  let html='';
+  showDates.forEach(dk=>{
+    const dayR=groups[dk].slice().reverse();
+    html+=`<div class="dg"><div class="dh">${fmtD(new Date(dk+'T12:00:00'))} &nbsp;·&nbsp; ${dayR.length} reading${dayR.length!==1?'s':''}</div>
+    <div class="table-wrap"><table class="ht"><thead><tr><th>Time</th><th>Condition</th><th>Temp</th><th>Moisture</th><th>EC</th><th>pH</th><th>N</th><th>P</th><th>K</th></tr></thead><tbody>`;
+    dayR.forEach(r=>{
+      html+=`<tr><td>${fmtT(r.ts)}</td><td><span class="chip ch-${r.stage}"><span class="cdot cd-${r.stage}"></span>${STAGES[r.stage].label}</span></td><td>${r.temp.toFixed(1)}°C</td><td>${r.moist.toFixed(1)}%</td><td>${r.ec.toFixed(2)}</td><td>${r.ph.toFixed(2)}</td><td>${Math.round(r.n)}</td><td>${r.p.toFixed(1)}</td><td>${Math.round(r.k)}</td></tr>`;
+    });
+    html+=`</tbody></table></div></div>`;
+  });
+  body.innerHTML=html;
+}
+
+function filterHistory(filter,btn){
+  document.querySelectorAll('.fb').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  buildModal(filter);
+}
+
+function toggleMonitor(){
+  monitoring=!monitoring;
+  const btn=document.getElementById('btn-pause');
+  if(monitoring){btn.textContent='⏸ Pause monitoring';tickTimer=setInterval(esp32Read,30000);document.getElementById('live-lbl').textContent='ESP32 Live';}
+  else{btn.textContent='▶ Resume monitoring';clearInterval(tickTimer);document.getElementById('live-lbl').textContent='Paused';}
+}
+
+// ── PLAN MODAL ──
+let lastPlanReading=null;
+
+function openPlanModal(){
+  if(!prevR||Object.keys(prevR).length===0){alert('No sensor data yet — wait for the first reading.');return;}
+  lastPlanReading={...prevR,stage:currentStage};
+  buildPlanSnapshot(lastPlanReading);
+  const plan=CARE_PLANS[currentStage]||CARE_PLANS['healthy'];
+  document.getElementById('plan-title').textContent=plan.title;
+  document.getElementById('plan-sub').textContent='Plant 1 · Tomato · ESP32 Node A · '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  document.getElementById('mo-plan').classList.add('open');
+  fetchPlan(lastPlanReading);
+}
+
+function closePlanModal(){document.getElementById('mo-plan').classList.remove('open');}
+function closePlanOnBg(e){if(e.target===document.getElementById('mo-plan'))closePlanModal();}
+function regeneratePlan(){if(lastPlanReading)fetchPlan(lastPlanReading);}
+
+function buildPlanSnapshot(r){
+  const snap=document.getElementById('plan-snapshot');
+  const items=[
+    {lbl:'Moisture',val:r.moist.toFixed(1),u:'% VWC'},
+    {lbl:'Temperature',val:r.temp.toFixed(1),u:'°C'},
+    {lbl:'EC',val:r.ec.toFixed(2),u:'mS/cm'},
+    {lbl:'pH',val:r.ph.toFixed(2),u:'units'},
+    {lbl:'Nitrogen',val:Math.round(r.n),u:'mg/kg'},
+    {lbl:'Phosphorus',val:r.p.toFixed(1),u:'mg/kg'},
+    {lbl:'Potassium',val:Math.round(r.k),u:'mg/kg'},
+    {lbl:'Condition',val:STAGES[r.stage].label,u:'detected'},
+  ];
+  snap.style.gridTemplateColumns='repeat(4,1fr)';
+  snap.innerHTML=items.map(i=>`<div class="psn"><div class="psn-lbl">${i.lbl}</div><div class="psn-val">${i.val}</div><div class="psn-u">${i.u}</div></div>`).join('');
+}
+
+const CARE_PLANS={
+  drought:{
+    title:'🌵 Drought Stress Recovery Plan',
+    sections:[
+      {icon:'🚨',heading:'Problem',body:`Soil moisture is critically low. The plant is dehydrated and under severe water stress. High temperatures are accelerating water loss from both the soil and the plant's leaves.`},
+      {icon:'⚡',heading:'Immediate Actions (0–6 Hours)',items:['Start irrigation <strong>immediately</strong> — do not delay','Apply water slowly and evenly to avoid surface runoff','Target soil moisture of <strong>55–65% VWC</strong>','Shade the plant if ambient temperature exceeds 30°C','<strong>Do NOT fertilise</strong> until moisture recovers above 40%']},
+      {icon:'🌤',heading:'Short-Term Plan (24–48 Hours)',items:['Monitor moisture every 2–4 hours using the ESP32 sensor','Keep irrigation running in short, frequent cycles','Reduce heat exposure — ventilate the greenhouse if possible','Check for wilting leaves; mist foliage if severe stress is visible']},
+      {icon:'🌱',heading:'Recovery Phase (2–5 Days)',items:['Once moisture is stable above 50% VWC, resume light fertilisation','Reintroduce NPK feed at half strength for the first application','Maintain consistent watering schedule — avoid wet/dry extremes','Monitor EC levels; drought can concentrate salts in the root zone']},
+      {icon:'🎯',heading:'Target Values',items:['Moisture: <strong>55–70% VWC</strong>','Temperature: <strong>15–28°C</strong>','EC: <strong>1.0–3.5 mS/cm</strong>','pH: <strong>5.5–7.0</strong>']}
+    ],
+    links:[
+      {label:'FAO — Drought & Irrigation Management',url:'https://www.fao.org/land-water/water/water-management/en/'},
+      {label:'USDA — Soil Moisture & Irrigation Scheduling',url:'https://www.nrcs.usda.gov/conservation-basics/natural-resource-concerns/soils'},
+      {label:'UC ANR — Irrigation Scheduling for Vegetables',url:'https://ucanr.edu/sites/Vegetable_Research_and_Information_Center/'},
+      {label:'RHS — Drought-Stressed Plants: Causes & Treatment',url:'https://www.rhs.org.uk/advice/profile?pid=400'}
+    ]
+  },
+  overwatered:{
+    title:'💧 Overwatering Recovery Plan',
+    sections:[
+      {icon:'🚨',heading:'Problem',body:`The soil is waterlogged. Roots are oxygen-starved and at serious risk of root rot. EC has collapsed as nutrients have been leached from the root zone. pH is elevated beyond safe range for tomatoes.`},
+      {icon:'⚡',heading:'Immediate Actions (0–12 Hours)',items:['<strong>Stop all irrigation immediately</strong>','Check that drainage channels and outlets are clear and unblocked','Increase airflow around the root zone to encourage evaporation','If in a pot/container, tilt slightly to assist drainage','Do not add any fertiliser — it will worsen root stress']},
+      {icon:'🌤',heading:'Short-Term Plan (1–3 Days)',items:['Allow soil to dry naturally — target below <strong>65% VWC</strong> before any watering','Monitor EC daily; it should begin to recover as roots stabilise','Watch for yellowing leaves (nitrogen deficiency from leaching)','Ensure greenhouse temperature stays above 15°C to aid drying']},
+      {icon:'🌱',heading:'Recovery Phase (3–7 Days)',items:['Once below 65% VWC, reintroduce irrigation in small, controlled amounts','Gradually reintroduce nutrients — start with a diluted NPK feed','Adjust pH back to <strong>5.8–6.8</strong> range using pH-down solution if needed','Resume normal monitoring schedule once readings stabilise']},
+      {icon:'🎯',heading:'Target Values',items:['Moisture: <strong>45–65% VWC</strong>','EC: <strong>1.5–3.0 mS/cm</strong>','pH: <strong>5.8–6.8</strong>','Temperature: <strong>18–28°C</strong>']}
+    ],
+    links:[
+      {label:'RHS — Overwatering: Symptoms & Recovery',url:'https://www.rhs.org.uk/advice/profile?pid=799'},
+      {label:'USDA — Soil Drainage & Waterlogging',url:'https://www.nrcs.usda.gov/conservation-basics/natural-resource-concerns/soils'},
+      {label:'UC ANR — Water Management for Tomatoes',url:'https://ucanr.edu/sites/Vegetable_Research_and_Information_Center/'},
+      {label:'FAO — Irrigation Water Management',url:'https://www.fao.org/land-water/water/water-management/en/'}
+    ]
+  },
+  saline:{
+    title:'🧂 Saline Soil Treatment Plan',
+    sections:[
+      {icon:'🚨',heading:'Problem',body:`EC is dangerously elevated. High salt concentration is causing root burn and blocking nutrient uptake — even if NPK levels appear adequate, the plant cannot absorb them. This condition can kill a tomato plant within days if untreated.`},
+      {icon:'⚡',heading:'Immediate Actions (0–24 Hours)',items:['<strong>Stop all fertiliser application immediately</strong>','Flush soil thoroughly with clean, pH-adjusted water (target pH 6.0–6.5)','Apply 2–3× the normal irrigation volume to leach salt through the profile','Ensure drainage is completely clear — standing saline water will worsen conditions','Apply <strong>agricultural gypsum</strong> (calcium sulphate) to help displace sodium ions']},
+      {icon:'🌤',heading:'Short-Term Plan (1–3 Days)',items:['Monitor EC every 12 hours — target below <strong>3.5 mS/cm</strong>','Continue flushing until EC drops to a safe level','Check pH after flushing; saline soils often have elevated pH','Avoid applying any nutrients until EC is under control']},
+      {icon:'🌱',heading:'Recovery Phase (3–7 Days)',items:['Once EC is stable and below 3.5, resume fertiliser at <strong>50% normal strength</strong>','Use a balanced NPK feed without added calcium or sodium compounds','Maintain moderate, controlled irrigation to prevent re-accumulation','Retest EC and pH every 2 days for the following week']},
+      {icon:'🎯',heading:'Target Values',items:['EC: <strong>below 3.5 mS/cm</strong> (ideally 1.5–2.5)','pH: <strong>5.8–6.8</strong>','Moisture: <strong>45–65% VWC</strong>','Flush with: <strong>clean water at pH 6.0–6.5</strong>']}
+    ],
+    links:[
+      {label:'FAO — Managing Salt-Affected Soils',url:'https://www.fao.org/soils-portal/soil-management/management-of-some-problem-soils/salt-affected-soils/en/'},
+      {label:'USDA — Soil Salinity Assessment',url:'https://www.nrcs.usda.gov/conservation-basics/natural-resource-concerns/soils'},
+      {label:'UC ANR — Salt-Affected Soils & Crops',url:'https://ucanr.edu/sites/Vegetable_Research_and_Information_Center/'},
+      {label:'RHS — Understanding EC & Soil Salinity',url:'https://www.rhs.org.uk/soil-composts-mulches/soil-nutrients'}
+    ]
+  },
+  healthy:{
+    title:'🌱 Optimal Maintenance Plan',
+    sections:[
+      {icon:'✅',heading:'Status',body:`Plant 1 is currently in optimal health. All sensor readings are within the ideal range for tomato growth. Maintain current conditions and follow the routine below to keep yields high.`},
+      {icon:'💧',heading:'Irrigation Routine',items:['Maintain soil moisture between <strong>55–70% VWC</strong>','Water in the early morning to reduce evaporation loss','Use drip irrigation for consistent root-zone delivery','Avoid wide moisture swings — steady hydration improves fruit quality']},
+      {icon:'🌿',heading:'Nutrition Schedule',items:['Apply balanced NPK feed every <strong>3–4 days</strong>','Target EC between <strong>1.5–2.5 mS/cm</strong> for tomatoes','Monitor nitrogen — keep above 100 mg/kg for strong foliage','Check potassium weekly; critical for fruit development']},
+      {icon:'📅',heading:'Daily Monitoring Checklist',items:['Confirm moisture stays within 45–78% VWC','Check EC and pH readings — adjust if drifting outside range','Inspect leaves for discolouration, wilting, or pests','Log any anomalies in the reading history']},
+      {icon:'🎯',heading:'Target Values',items:['Moisture: <strong>55–70% VWC</strong>','EC: <strong>1.5–2.5 mS/cm</strong>','pH: <strong>5.8–6.8</strong>','Temperature: <strong>18–28°C</strong>']}
+    ],
+    links:[
+      {label:'RHS — Growing Tomatoes: Full Guide',url:'https://www.rhs.org.uk/vegetables/tomatoes/grow-your-own'},
+      {label:'FAO — Soil Health & Nutrient Management',url:'https://www.fao.org/soils-portal/soil-management/en/'},
+      {label:'USDA — Soil Quality & Crop Nutrition',url:'https://www.nrcs.usda.gov/conservation-basics/natural-resource-concerns/soils'},
+      {label:'UC ANR — Tomato Production & Care',url:'https://ucanr.edu/sites/Vegetable_Research_and_Information_Center/'}
+    ]
+  }
+};
+
+function fetchPlan(r){
+  document.getElementById('plan-loading').style.display='none';
+  document.getElementById('plan-content').style.display='block';
+  renderStaticPlan(r.stage,r);
+}
+
+function renderStaticPlan(stage,r){
+  const plan=CARE_PLANS[stage]||CARE_PLANS['healthy'];
+  const el=document.getElementById('plan-content');
+  let sensorNote=`<div class="plan-sensor-note">
+    <span class="psn-inline">💧 ${r.moist.toFixed(1)}% VWC</span>
+    <span class="psn-inline">🌡 ${r.temp.toFixed(1)}°C</span>
+    <span class="psn-inline">⚡ EC ${r.ec.toFixed(2)} mS/cm</span>
+    <span class="psn-inline">🧪 pH ${r.ph.toFixed(2)}</span>
+  </div>`;
+  let sectionsHtml=plan.sections.map(sec=>{
+    let inner='';
+    if(sec.body) inner=`<p class="plan-p">${sec.body}</p>`;
+    if(sec.items) inner+='<ul class="plan-ul">'+sec.items.map(i=>`<li>${i}</li>`).join('')+'</ul>';
+    return`<div class="plan-section"><div class="plan-sec-hdr"><span class="plan-sec-icon">${sec.icon}</span><span class="plan-sec-title">${sec.heading}</span></div>${inner}</div>`;
+  }).join('');
+  let linksHtml=`<div class="plan-links"><div class="plan-links-hdr">🔗 Learn More — Reputable Sources</div><div class="plan-links-grid">${plan.links.map(l=>`<a href="${l.url}" target="_blank" rel="noopener" class="plan-link-card">${l.label} ↗</a>`).join('')}</div></div>`;
+  el.innerHTML=`<div class="plan-status-pill">${STAGES[stage].badge}</div>${sensorNote}${sectionsHtml}${linksHtml}`;
+}
+
+function seed(){
+  const now=new Date();
+  const seq=['healthy','healthy','drought','drought','healthy','overwatered','overwatered','healthy','saline','saline','healthy','healthy'];
+  for(let day=2;day>=0;day--){
+    const perDay=day===0?4:8;
+    for(let i=0;i<perDay;i++){
+      const ts=new Date(now);ts.setDate(ts.getDate()-day);ts.setHours(6+(i*2),Math.floor(Math.random()*59),Math.floor(Math.random()*59));
+      const sk=seq[(day*4+i)%seq.length];
+      const r=randFor(sk);
+      allReadings.push({ts,stage:sk,...r});
+    }
+  }
+  allReadings.sort((a,b)=>a.ts-b.ts);
+}
+
+// Clock
+setInterval(()=>{document.getElementById('clock').textContent=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'});},1000);
+
+seed();
+esp32Read();
+tickTimer=setInterval(esp32Read,30000);
+</script>
+</body>
+</html>
