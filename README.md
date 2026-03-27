@@ -79,4 +79,11 @@ bad reading.
 
 ## Team
 
-6 students — 2 Electrical Engineering, 3 Mechanical Engineering, 1 Design.
+| GitHub | Role | Contribution |
+|--------|------|--------------|
+| [@R1000s](https://github.com/R1000s) | Electrical & Electronic Engineering | Firmware, Circuit design, Web App |
+| [@MaxT360](https://github.com/MaxT360) | Electrical & Electronic Engineering | PCB design & fabrication |
+| [@wyattrruiz-imakestuff](https://github.com/wyattrruiz-imakestuff) | Mechanical Engineering | Enclosure design & fabrication |
+| [@lillyharris-printings](https://github.com/lillyharris-printings) | Mechanical Engineering | Enclosure design & 3D-Printing |
+| *(name)* | Mechanical Engineering | Enclosure design & fabrication |
+| *(name)* | Design Engineering | Web App |
